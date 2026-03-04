@@ -1,0 +1,119 @@
+# Learning Log — Students College Portal
+
+**Project:** [Students College Portal](https://github.com/sohamchavan07/Students-college-portal)  
+**Tech Stack:** NodeJavascript Supabase · OpenAI API · Tailwind CSS  
+**Repository:** https://github.com/sohamchavan07/Students-college-portal  
+**Live:** https://students-college-portal.vercel.app
+
+> Built during 12th grade as a self-initiated full-stack project — typically a 3rd-year CS requirement.  
+> These logs document real production issues encountered during development and deployment.
+
+---
+
+## Log Entry #1 — CORS Error Blocking API Requests
+
+**Date:** 2025-02-20
+
+### Context
+Building the backend integration for the college recommendation portal.
+
+### Goal
+Successfully fetch college data from the backend API after a student submits their profile form.
+
+### Problem Encountered
+Every API request from the frontend was blocked in the browser with:
+
+```
+Access to fetch at 'https://...' from origin 'http://localhost:5173'
+has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header
+is present on the requested resource.
+```
+
+### Investigation
+- Researched why the browser behaved differently from Postman — discovered CORS is enforced by browsers as a security policy; Postman bypasses it entirely
+- Checked Supabase response headers — no `Access-Control-Allow-Origin` header was being returned on direct REST API calls
+- Found that Supabase's JavaScript client SDK handles CORS automatically, but raw `fetch()` calls to the REST API do not get that treatment by default
+
+### Solution
+Replaced raw `fetch()` calls with the official Supabase JavaScript client SDK. For any custom backend endpoints, added the correct `Access-Control-Allow-Origin` response headers to the server configuration.
+
+### Outcome
+All API requests now succeed in the browser without CORS blocks. Data flows correctly from form submission through to the database and back to the UI.
+
+### Lesson Learned
+CORS is a browser security mechanism, not a server bug — which explains why Postman never shows the error. Always test API integrations inside the actual browser early. Using official SDK clients over raw `fetch()` avoids this class of problem entirely.
+
+---
+
+## Log Entry #2 — 401 Unauthorized Errors on API Calls
+
+**Date:** 2025-02-20
+
+### Context
+After resolving CORS issues, API requests were reaching the server but returning `401 Unauthorized` from both Supabase and the OpenAI API. The AI college recommendation feature was completely non-functional.
+
+### Goal
+Successfully authenticate requests to Supabase and OpenAI so the recommendation engine could read from the database and generate AI responses.
+
+### Problem Encountered
+Both Supabase data fetches and OpenAI completion requests were failing with:
+
+```
+401 Unauthorized — Invalid API key or missing authorization header
+```
+
+This happened despite API keys being present in the `.env` file.
+
+### Investigation
+- Verified both API keys were valid by testing them directly in Supabase dashboard and OpenAI playground — both worked there
+- Added `console.log` to check what value was actually being sent in the request header — it was `undefined`
+- Researched Vite environment variables — found that Vite only exposes variables prefixed with `VITE_` to the client bundle; `SUPABASE_KEY` and `OPENAI_API_KEY` were completely invisible to the frontend code
+- Separately identified that the OpenAI key was being sent directly from the frontend — a security vulnerability on top of the auth failure
+
+### Solution
+- Renamed client-safe variables to `VITE_SUPABASE_ANON_KEY` and `VITE_SUPABASE_URL` in `.env` and updated all references
+- Moved the OpenAI API call off the frontend and into a backend/server-side function so the secret key is never exposed in the browser bundle
+
+### Outcome
+401 errors resolved on all API calls. Secret keys are now handled in the correct security context — public keys on the client, secret keys on the server only.
+
+### Lesson Learned
+A 401 is often not about a wrong. More critically, this issue exposed a real security gap: secret API keys must never live in frontend code. Vite's `.env` values with `VITE_` prefix are bundled into the JavaScript file that ships to every user's browser. This was the most important security lesson from the entire project.
+
+---
+
+## Log Entry #3 — Environment Variables Missing in Vercel Production Deployment
+
+**Date:** 2025-02-21
+
+### Context
+The portal worked correctly in local development. After deploying to Vercel, the live site was broken — college matching returned no results and the AI recommendation feature failed with no visible error shown to the user.
+
+### Goal
+Make the production deployment on Vercel function identically to the local development environment.
+
+### Problem Encountered
+The live site at `students-college-portal.vercel.app` showed blank output with no error message. No broken UI, no loading state — just empty results. The same code worked perfectly on `localhost`.
+
+### Investigation
+- Opened browser DevTools on the live Vercel URL — found `401` and `500` errors in the Network tab that were invisible in the UI
+- Checked Vercel deployment logs — confirmed API calls were being made but returning auth failures
+- Traced the root cause: the `.env` file containing all API keys was listed in `.gitignore` and was therefore never committed to the repository
+- Vercel builds directly from the GitHub repository — since `.env` was gitignored, the production build ran with no environment variables at all, meaning every key resolved to `undefined`
+- The app failed silently because there were no error boundaries to surface the underlying auth failures to the user
+
+### Solution
+- Added all required environment variables (`VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_URL`) directly in Vercel's Environment Variables settings under the project dashboard
+- Added visible error states in the UI so API failures surface to users instead of showing blank output
+- Documented all required environment variables in the project README so future deployments are straightforward
+
+### Outcome
+Live deployment now works identically to local development. Vercel injects the environment variables at build time. Users see a proper error message if any integration fails rather than a blank screen.
+
+### Lesson Learned
+`.gitignore` protects secrets from being committed to version control — but it also means no deployment platform has any knowledge of those variables unless they are manually configured in that platform's own dashboard. Every hosting environment needs its own copy of environment variables. Silent production failures are the hardest bugs to catch; always add visible error handling for external API calls before shipping.
+
+---
+
+*These logs document real production issues encountered while building a full-stack college portal as a 12th-grade student.  
+Written to reflect actual debugging process — not polished retrospectives.*
