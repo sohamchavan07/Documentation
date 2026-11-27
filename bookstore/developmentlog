@@ -1,0 +1,103 @@
+# Development Log — Bookstore Project
+
+**Project:** [Bookstore](https://github.com/sohamchavan07/bookstore)  
+**Tech Stack:** Ruby on Rails 8 · PostgreSQL · Docker · Solid Queue · Solid Cache  
+**Repository:** https://github.com/sohamchavan07/bookstore
+
+> This log follows the Students College Portal documentation format and records key deployment lessons from the project.
+
+---
+
+## Log Entry #1 — Moving from SQLite to PostgreSQL for Deployment
+
+### Context
+The application was being prepared for deployment on Render's free tier.
+
+### Problem Encountered
+SQLite data stored on an ephemeral deployment filesystem can be lost when an instance restarts or is replaced. The project needed persistent database storage.
+
+### Investigation
+The deployment setup used Docker, and the app also relied on database-backed Solid Queue, Solid Cache, and Solid Cable components.
+
+### Solution
+- Switched the application to PostgreSQL and configured it through `DATABASE_URL`.
+- Updated the Docker image to install PostgreSQL client dependencies.
+- Configured the database-backed Rails components to use the available PostgreSQL connection.
+
+### Outcome
+The deployment configuration uses PostgreSQL rather than depending on ephemeral local SQLite storage.
+
+### Lesson Learned
+Choose storage based on the hosting platform's persistence guarantees. Verify the production database URL and connection configuration before deployment.
+
+---
+
+## Log Entry #2 — Production Gem Availability and Server Startup
+
+### Context
+The production Docker build excluded development dependencies.
+
+### Problem Encountered
+Dependencies needed by production code or asset compilation were grouped as development/test-only. A route also referenced Sidekiq even though it was not installed for production, which could prevent the application from starting.
+
+### Investigation
+Production builds install only the configured production dependencies, so any gem required by routes, models, serializers, or asset compilation must be available in that environment.
+
+### Solution
+- Moved production-required gems, including Devise and the serializer dependency, out of the development/test-only group.
+- Removed the unused Sidekiq web reference from the routes.
+
+### Outcome
+The production dependency set and route configuration were aligned with the actual application code.
+
+### Lesson Learned
+Review dependency groups against production boot, routes, and asset compilation—not just local development. Remove references to libraries that are not part of the production stack.
+
+---
+
+## Log Entry #3 — Tailwind Asset Integration
+
+### Context
+The application had conflicting CSS sources and a layout referencing an asset that was not produced by the build setup.
+
+### Problem Encountered
+The layout expected a missing stylesheet name, while custom styles were split between competing CSS files.
+
+### Solution
+- Consolidated the custom theme styles into `app/assets/tailwind/application.css`.
+- Updated the layout to reference the compiled Tailwind stylesheet.
+
+### Outcome
+The stylesheet source and the layout's asset reference were brought into agreement.
+
+### Lesson Learned
+Trace asset names from source through the build pipeline to the layout reference. A successful asset build does not guarantee the page is requesting the generated filename.
+
+---
+
+## Log Entry #4 — Database Connections During Asset Precompilation
+
+### Context
+The production asset build initialized Rails and attempted to connect to a separately configured queue database.
+
+### Problem Encountered
+The queue database configuration was not available in the deployment database setup, causing asset precompilation to fail while initializing the connection.
+
+### Solution
+Removed the explicit Solid Queue connection override so it uses the configured primary database connection.
+
+### Outcome
+The build configuration no longer requires a separate queue database that is not provisioned.
+
+### Lesson Learned
+Build-time tasks can initialize production configuration. Keep database connection settings consistent with the databases actually provisioned by the hosting platform.
+
+---
+
+## Deployment Checklist
+
+Before deploying, configure `RAILS_MASTER_KEY`, `DATABASE_URL`, and `RAILS_ENV=production` in the hosting environment. Do not commit credentials or secrets to the repository.
+
+---
+
+*Entries summarized from the project's development log and repository configuration.*

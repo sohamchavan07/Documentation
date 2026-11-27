@@ -1,0 +1,77 @@
+# Development Log — Tawade Kitchens
+
+**Project:** [Tawade Kitchens](https://github.com/sohamchavan07/tawade-kitchens)  
+**Tech Stack:** Ruby on Rails · React · Vite · PostgreSQL  
+**Repository:** https://github.com/sohamchavan07/tawade-kitchens
+
+> This log follows the Students College Portal documentation format and records deployment and frontend debugging lessons from the project.
+
+---
+
+## Log Entry #1 — Frontend Assets on Render
+
+**Date:** 2026-05-22
+
+### Context
+The application worked locally, but deployed frontend assets returned 404 errors.
+
+### Investigation
+The build script generated the Vite assets under `public/vite-assets`. The Rails production configuration enabled static file serving. The project log initially attributed the missing files to Render stripping ignored build artifacts; a later review noted that this explanation was not verified and that whether the generated assets were tracked could explain the behavior.
+
+### Resolution Notes
+The repository's later guidance is to build the frontend in the deployment build script and ensure the generated assets are available to the deployed application. Avoid treating the original Render-stripping explanation as confirmed without reproducing it.
+
+### Lesson Learned
+Trace the complete asset path: build output, version-control/ignore state, deployed files, and Rails static serving. Confirm the root cause with deployment evidence before documenting a platform behavior as fact.
+
+---
+
+## Log Entry #2 — Google OAuth Redirected to Localhost
+
+**Date:** 2026-10-14
+
+### Context
+On the production site, the Google sign-in flow could redirect to a localhost URL.
+
+### Investigation
+The project log identified two sources of the incorrect URL: a hardcoded frontend fallback and Rails OmniAuth configuration that could fall back to localhost when environment configuration was missing or stale. Since Vite embeds environment values at build time, an old frontend bundle could retain the localhost URL after configuration changes.
+
+### Solution
+- Removed the hardcoded localhost fallback and used the configured API/base URL or the current site origin.
+- Updated Rails OmniAuth URL configuration to use the configured production host.
+- Set the production URL environment variables and rebuilt the frontend before redeployment.
+
+### Outcome
+The frontend bundle and Rails callback configuration were aligned with the deployed domain.
+
+### Lesson Learned
+Frontend environment values are often baked in at build time. After changing them, rebuild and redeploy, then inspect the served bundle and callback URL.
+
+---
+
+## Log Entry #3 — Production Menu Requests Used Localhost
+
+**Date:** 2026-10-27
+
+### Context
+The production menu page showed a fetch error even though the Rails API endpoint was responding successfully.
+
+### Investigation
+- The API endpoint returned valid data, directing attention to the frontend bundle.
+- The frontend had several separate API-base-URL calculations.
+- A local frontend environment file provided a localhost URL that Vite could embed in a production build; the production environment file also contained a conflicting URL.
+
+### Solution
+- Centralized API URL selection in one frontend module.
+- Used the local API URL only during development and same-origin requests for production.
+- Removed the conflicting production URL setting, rebuilt the frontend, and redeployed.
+
+### Outcome
+Production API requests use the deployed site's origin rather than a developer's localhost address.
+
+### Lesson Learned
+Centralize API URL logic and make production defaults explicit. Validate the built frontend bundle and browser Network requests after deployment, not just the source configuration.
+
+---
+
+*Entries summarized from the project's development log and repository configuration.*

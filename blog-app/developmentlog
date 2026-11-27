@@ -1,0 +1,83 @@
+# Development Log — Blog App
+
+**Project:** [Blog App](https://github.com/sohamchavan07/Blog-App)  
+**Tech Stack:** Ruby on Rails · PostgreSQL · Devise · Action Text · Stripe  
+**Repository:** https://github.com/sohamchavan07/Blog-App
+
+> This log records development, deployment, and debugging work from the project repository.
+
+---
+
+## Log Entry #1 — Authentication and API Foundation
+
+**Date:** 2026-04-27
+
+### Context
+The application needed user authentication, a versioned API, and a reliable production deployment.
+
+### Work and Issues
+- Integrated Devise and resolved dependency and migration conflicts, including a duplicate `email` column.
+- Added JWT-based API authentication and versioned API endpoints for login and posts.
+- Fixed deployment database connection errors by using `DATABASE_URL` for the production PostgreSQL database.
+- Updated CI configuration and Ruby version to address compatibility and security warnings.
+
+### Outcome and Lesson
+Authentication, API access, and production database configuration were established. Check existing schema before adding columns, and test deployment configuration separately from local development.
+
+---
+
+## Log Entry #2 — Comments, Tags, and Media
+
+**Date:** 2026-04-28
+
+### Context
+The blog needed richer content discovery and user interaction.
+
+### Work and Issues
+- Associated comments with authenticated users and updated the interface to show authors and sign-in prompts.
+- Added tags, search by text or tag, and eager loading to reduce avoidable database queries.
+- Integrated Active Storage for post cover images.
+- Addressed production image persistence: local disk storage can be ephemeral on hosted platforms, so production needs a configured persistent storage provider.
+
+### Outcome and Lesson
+Comments, search, tags, and image uploads were added. Production storage behavior differs from local storage; configure and verify a durable provider before relying on uploaded files.
+
+---
+
+## Log Entry #3 — Rich Publishing and Reader Experience
+
+**Date:** 2026-05-12
+
+### Context
+The application was expanded to support a more complete publishing workflow.
+
+### Work and Issues
+- Integrated Action Text for formatted post content and image attachments.
+- Added draft/published post visibility and FriendlyId slugs.
+- Implemented view counts, estimated reading time, and social-sharing links.
+- Added Turbo Stream comment updates and author profile details, including social links and avatar fallbacks.
+
+### Outcome and Lesson
+Publishing and reader-facing features were broadened. Keep visibility rules in sync across controllers and views, and test rich-text and attachment flows as part of the publishing workflow.
+
+---
+
+## Log Entry #4 — Stripe Subscription Integration
+
+**Date:** 2026-05-29
+
+### Context
+The project added paid subscriptions and premium content.
+
+### Work and Issues
+- Added Stripe configuration based on environment variables and a boot-time warning for missing configuration.
+- Stored Stripe customer and subscription identifiers and subscription status on users.
+- Added checkout, success, and cancel flows, plus a webhook endpoint that verifies signatures and handles subscription lifecycle events.
+- Added a pricing page and subscription routes.
+
+### Outcome and Lesson
+Subscription flows and webhook synchronization were implemented. Keep secret keys in environment configuration, verify webhook signatures, and test lifecycle events rather than relying only on the browser redirect.
+
+---
+
+*Entries summarized from the project's development log and repository history.*
